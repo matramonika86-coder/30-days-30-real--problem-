@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PR-Guard AI</title>
+<style>
+body{font-family:Arial;background:#0f0f0f;color:white;padding:20px}
+.box{background:#1a1a1a;padding:20px;border-radius:15px;max-width:500px;margin:auto}
+h1{color:#00ff88;text-align:center}
+input,textarea{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:none;background:#2a2a2a;color:white}
+button{width:100%;padding:14px;background:#00ff88;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer}
+#result{margin-top:20px;padding:15px;border-radius:12px;display:none}
+.score{font-size:45px;font-weight:bold;text-align:center}
+.reason{background:#2a2a2a;padding:8px;margin:5px 0;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>🛡️ PR-GUARD AI</h1>
+<p style="text-align:center;color:#aaa">GitHub Spam PR Detector</p>
+
+<label>PR Title</label>
+<input id="title" placeholder="Ex: please merge first pr">
+
+<label>PR Description</label>
+<textarea id="desc" placeholder="Ex: hi, fixed..."></textarea>
+
+<label>Number of Files Changed</label>
+<input id="files" type="number" placeholder="Ex: 1">
+
+<label>Number of Lines Added</label>
+<input id="lines" type="number" placeholder="Ex: 2">
+
+<button onclick="check()">🔍 AI Se Check Karo</button>
+
+<div id="result">
+<div class="score" id="scoreText"></div>
+<div id="verdict" style="text-align:center;font-size:20px;margin:10px"></div>
+<div id="reasons"></div>
+</div>
+</div>
+
+<script>
+function check(){
+ let title=document.getElementById("title").value.toLowerCase();
+ let desc=document.getElementById("desc").value;
+ let files=parseInt(document.getElementById("files").value||0);
+ let lines=parseInt(document.getElementById("lines").value||0);
+ let score=0; let reasons=[];
+ if(title.includes("please merge")||title.includes("first pr")||title.includes("hacktoberfest")){
+   score+=25; reasons.push("⚠️ Title me spam word hai");
+ }
+ if(desc.length<20){ score+=25; reasons.push("⚠️ Description bahut chota hai"); }
+ if(files==1){ score+=25; reasons.push("⚠️ only 1 file is added"); }
+ if(lines<5){ score+=25; reasons.push("⚠️ only 2-3 lines are changed"); }
+ if(reasons.length==0) reasons.push("✅ All is well");
+
+ let r=document.getElementById("result");
+ r.style.display="block";
+ document.getElementById("scoreText").innerText=score+"/100";
+ let v=document.getElementById("verdict");
+ if(score>=50){ v.innerText="❌ SPAM PR - REJECT"; v.style.color="red"; r.style.background="#3a0a0a"; }
+ else{ v.innerText="✅ SAFE PR - APPROVE"; v.style.color="#00ff88"; r.style.background="#0a3a20"; }
+ document.getElementById("reasons").innerHTML=reasons.map(x=>`<div class="reason">${x}</div>`).join("");
+}
+</script>
+</body>
+</html>
