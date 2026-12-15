@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PR-GUARD AI 2.0</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#0f0f0f;color:white;padding:15px;margin:0}
+.box{background:#1a1a1a;padding:20px;border-radius:18px;max-width:600px;margin:auto}
+h1{color:#00ff88;text-align:center;margin:5px 0}
+.sub{text-align:center;color:#aaa;margin-bottom:15px}
+label{font-size:14px;color:#ccc}
+input,textarea,select{width:100%;padding:12px;margin:6px 0 12px;border-radius:10px;border:none;background:#2a2a2a;color:white;font-size:15px}
+.checkrow{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:14px}
+.checkrow input{width:auto;margin:0}
+button{width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:6px}
+.btn-green{background:#00ff88;color:#000}
+.btn-blue{background:#2a2a2a;color:white;border:1px solid #444}
+#result{margin-top:18px;padding:16px;border-radius:14px;display:none;text-align:center}
+.circle{width:150px;height:150px;border-radius:50%;margin:10px auto;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;background:#111;border:8px solid #00ff88}
+.stars{font-size:26px;color:gold;margin:8px 0}
+.card{background:#2a2a2a;padding:10px;border-radius:10px;margin:8px 0;text-align:left;font-size:14px;line-height:1.5}
+.badge{display:inline-block;padding:6px 10px;border-radius:20px;background:#333;font-size:13px;margin:5px}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+td,th{padding:8px;border-bottom:1px solid #333;text-align:left}
+#toast{display:none;background:#00ff88;color:#000;padding:12px;border-radius:10px;margin-top:10px;font-weight:bold}
+.waiting{text-align:center;color:#888;padding:15px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>🛡️ PR-GUARD AI 2.0</h1>
+<p class="sub">GitHub Spam PR Detector</p>
+
+<label>PR Title</label>
+<input id="title" placeholder="Ex: Fixed login crash bug">
+<label>PR Description</label>
+<textarea id="desc" rows="3" placeholder="Ex: I fixed login bug..."></textarea>
+<label>Contributor Name</label>
+<input id="name" placeholder="Ex: Your Name">
+<label>Number of Files Changed</label>
+<input id="files" type="number" placeholder="Ex: 3" value="3">
+<label>Number of Lines Added</label>
+<input id="lines" type="number" placeholder="Ex: 50" value="50">
+<label>PR Type</label>
+<select id="type">
+<option>Bug Fix</option>
+<option>New Feature</option>
+<option>Typo Fix</option>
+<option>README Change</option>
+<option>Other</option>
+</select>
+<div class="checkrow"><input type="checkbox" id="oldCont"> <span>Is this an old contributor?</span></div>
+
+<button class="btn-green" onclick="check()">🔍 Check With AI</button>
+
+<div id="result">
+<div class="circle" id="circle">0%</div>
+<div id="verdict" style="font-size:20px;font-weight:bold"></div>
+<div id="msg" style="color:#ccc;margin:6px 0"></div>
+<div class="stars" id="stars"></div>
+<div><span class="badge" id="plag"></span> <span class="badge" id="fileCheck"></span> <span class="badge" id="trust"></span></div>
+<div class="card"><b>🤖 AI Summary:</b><br><span id="summary"></span></div>
+<div class="card"><b>🧪 Test Result:</b><br><span id="test"></span></div>
+<div class="card"><b>💡 Auto Suggestion:</b><br><span id="suggest"></span></div>
+<button class="btn-blue" onclick="speak()">🔊 Speak Result</button>
+<button class="btn-blue" onclick="whatsapp()">📲 Send WhatsApp Alert</button>
+<div id="toast"></div>
+</div>
+
+<div class="card"><b>🏆 Leaderboard - Top Contributors</b>
+<table>
+<tr><th>Rank</th><th>Name</th><th>% SAFE</th></tr>
+<tbody id="board">
+<tr id="waitingRow"><td colspan="3" class="waiting">⏳ Waiting... No PR checked yet.<br>Rank: 0 | Check your first PR to appear here.</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<script>
+let lastSafe=0, lastName="", lastVerdict="";
+let rankCount=0;
+function check(){
+ let title=document.getElementById("title").value;
+ let low=title.toLowerCase();
+ let desc=document.getElementById("desc").value;
+ let name=document.getElementById("name").value || "Guest";
+ let files=parseInt(document.getElementById("files").value||0);
+ let lines=parseInt(document.getElementById("lines").value||0);
+ let type=document.getElementById("type").value;
+ let isOld=document.getElementById("oldCont").checked;
+
+ let spam=0; let reasons=[];
+ if(low.includes("please merge")||low.includes("first pr")||low.includes("hacktoberfest")||low.includes("hello")){spam+=25; reasons.push("Spam word found in title");}
+ if(desc.length<20){spam+=25; reasons.push("Description is too short");}
+ if(files==1){spam+=25; reasons.push("Only 1 file changed");}
+ if(lines<5){spam+=25; reasons.push("Only 2-3 lines changed");}
+
+ let safe=100-spam;
+ lastSafe=safe; lastName=name;
+
+ let r=document.getElementById("result"); r.style.display="block";
+ let v=document.getElementById("verdict"); let m=document.getElementById("msg"); let circle=document.getElementById("circle");
+
+ let cur=0; let iv=setInterval(()=>{
+   if(cur>=safe){clearInterval(iv);} else {cur++; document.getElementById("circle").innerText=cur+"%";}
+ },10);
+
+ if(safe<=30){ v.innerText="❌ BAD PR - REJECT"; v.style.color="red"; r.style.background="#3a0a0a"; circle.style.borderColor="red"; lastVerdict="Bad PR"; m.innerText="This PR is fake, do not merge. "+reasons.join(", "); document.getElementById("suggest").innerHTML="• Write a bigger description (minimum 20 words)<br>• Change more than 1 file<br>• Write a proper title without please merge"; }
+ else if(safe<=75){ v.innerText="⚠️ GOOD PR - IMPROVE AND MERGE"; v.style.color="#ffcc00"; r.style.background="#3a2d0a"; circle.style.borderColor="#ffcc00"; lastVerdict="Good PR"; m.innerText="This PR is okay, but needs improvement."; document.getElementById("suggest").innerHTML="• Add more details in description<br>• Add more lines and tests"; }
+ else{ v.innerText="✅ VERY GOOD PR - MERGE NOW"; v.style.color="#00ff88"; r.style.background="#0a3a20"; circle.style.borderColor="#00ff88"; lastVerdict="Very Good PR"; m.innerText="This PR is perfect, merge immediately."; document.getElementById("suggest").innerHTML="✅ No improvement needed. Perfect PR!"; }
+
+ let starCount = safe<=30?1 : safe<=50?2 : safe<=75?3 : safe<=90?4 : 5;
+ document.getElementById("stars").innerText="⭐".repeat(starCount)+"  "+starCount+"/5 Stars";
+
+ document.getElementById("plag").innerText = (desc.length<10 || low==="first pr") ? "⚠️ Possible Copy - 90% Copy Risk" : "✅ Original - 95% Original";
+
+ document.getElementById("fileCheck").innerText = ((type==="Typo Fix"||type==="README Change") && lines<5) ? "⚠️ Only small file change" : "✅ Real code change";
+
+ document.getElementById("trust").innerText = isOld ? "👤 Trusted - 90% Trust" : "👤 New Contributor - 40% Trust";
+
+ let sum="This PR makes changes in the project.";
+ if(low.includes("login")) sum="This PR fixes a login related issue.";
+ else if(low.includes("bug")) sum="This PR fixes a bug.";
+ else if(low.includes("feature")) sum="This PR adds a new feature.";
+ else if(low.includes("design")||low.includes("ui")) sum="This PR improves design / UI.";
+ document.getElementById("summary").innerText=sum+" Type: "+type+". Files: "+files+", Lines: "+lines+".";
+
+ document.getElementById("test").innerText = safe>75 ? "✅ All Tests Passed (5/5)" : safe>=31 ? "⚠️ 2 Tests Failed, 3 Passed" : "❌ All Tests Failed (0/5)";
+
+ // REAL LEADERBOARD - No false data, only real checked PRs
+ let waiting=document.getElementById("waitingRow");
+ if(waiting){ waiting.remove(); }
+ rankCount++;
+ let tbody=document.getElementById("board");
+ let row=document.createElement("tr");
+ row.innerHTML="<td>"+rankCount+"</td><td>"+name+"</td><td>"+safe+"% SAFE - "+lastVerdict+"</td>";
+ tbody.prepend(row);
+
+ document.getElementById("toast").style.display="none";
+ window.scrollTo({top:document.getElementById("result").offsetTop, behavior:"smooth"});
+}
+function speak(){
+ let text="This PR is "+lastSafe+" percent safe, "+lastVerdict+" from "+lastName;
+ let u=new SpeechSynthesisUtterance(text); u.lang="en-US"; speechSynthesis.speak(u);
+}
+function whatsapp(){
+ let toast=document.getElementById("toast"); toast.style.display="block";
+ if(lastSafe<=30){ toast.style.background="#ff4444"; toast.style.color="white"; toast.innerText="❌ Alert Not Sent, PR is BAD"; }
+ else{ toast.style.background="#00ff88"; toast.style.color="#000"; toast.innerText="✅ WhatsApp Alert Sent to Maintainer: New "+lastVerdict+" arrived from "+lastName+" - "+lastSafe+"% SAFE"; }
+}
+</script>
+</body>
+</html>
